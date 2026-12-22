@@ -328,6 +328,11 @@ class MainActivity : FlutterActivity() {
     private fun openDirectoryPicker(onlyPath: Boolean) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        if (intent.resolveActivity(packageManager) == null) {
+            pendingResult?.error("NO_FILE_PICKER", "No system directory picker available", null)
+            pendingResult = null
+            return
+        }
         startActivityForResult(
             intent,
             if (onlyPath) REQUEST_CODE_PICK_DIRECTORY_PATH else REQUEST_CODE_PICK_DIRECTORY
@@ -341,6 +346,11 @@ class MainActivity : FlutterActivity() {
             putExtra("multi-pick", true)
             type = "*/*"
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        if (intent.resolveActivity(packageManager) == null) {
+            pendingResult?.error("NO_FILE_PICKER", "No system file picker available", null)
+            pendingResult = null
+            return
         }
         startActivityForResult(intent, REQUEST_CODE_PICK_FILE)
     }

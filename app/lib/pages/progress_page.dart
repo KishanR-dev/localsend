@@ -11,6 +11,7 @@ import 'package:localsend_app/provider/file_transfer_provider.dart';
 import 'package:localsend_app/provider/network/send_provider.dart';
 import 'package:localsend_app/provider/network/server/server_provider.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
+import 'package:localsend_app/provider/watch_provider.dart';
 import 'package:localsend_app/util/native/open_file.dart';
 import 'package:localsend_app/util/native/open_folder.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
@@ -248,6 +249,7 @@ class _ProgressPageState extends State<ProgressPage> with Refena {
     }
 
     final finishedCount = transferNotifier.getStatuses(widget.sessionId).where((s) => s == FileStatus.finished).length;
+    final isWatch = isWatchUi(context);
 
     return PopScope(
       onPopInvokedWithResult: (didPop, result) {
@@ -269,10 +271,10 @@ class _ProgressPageState extends State<ProgressPage> with Refena {
           children: [
             ListView.builder(
               padding: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 20,
-                bottom: 150 + (_advanced ? _advancedProgressPanelExtraPadding : 0) + getNavBarPadding(context),
-                left: 15,
-                right: 30,
+                top: MediaQuery.of(context).padding.top + (isWatch ? 14 : 20),
+                bottom: (isWatch ? 120 : 150) + (_advanced ? _advancedProgressPanelExtraPadding : 0) + getNavBarPadding(context),
+                left: isWatch ? 20 : 15,
+                right: isWatch ? 20 : 30,
               ),
               itemCount: _files.length + 2,
               itemBuilder: (context, index) {
@@ -459,10 +461,12 @@ class _ProgressPageState extends State<ProgressPage> with Refena {
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 10, right: 10, bottom: 10),
+                  padding: isWatch ? const EdgeInsets.only(left: 20, right: 20, bottom: 16) : const EdgeInsets.only(left: 10, right: 10, bottom: 10),
                   child: Card(
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 15, right: 15, bottom: 5, top: 10),
+                      padding: isWatch
+                          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
+                          : const EdgeInsets.only(left: 15, right: 15, bottom: 5, top: 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -471,7 +475,7 @@ class _ProgressPageState extends State<ProgressPage> with Refena {
                             status.getLabel(
                               remainingTime: _remainingTime ?? '-',
                             ),
-                            style: const TextStyle(fontSize: 20),
+                            style: TextStyle(fontSize: isWatch ? 15 : 20),
                           ),
                           const SizedBox(height: 5),
                           TweenAnimationBuilder(
@@ -518,31 +522,68 @@ class _ProgressPageState extends State<ProgressPage> with Refena {
                             ),
                           ),
                           const SizedBox(height: 5),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton.icon(
-                                style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
-                                onPressed: () {
-                                  setState(() => _advanced = !_advanced);
-                                },
-                                icon: const Icon(Icons.info),
-                                label: Text(_advanced ? t.general.hide : t.general.advanced),
-                              ),
-                              TextButton.icon(
-                                style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
-                                onPressed: () => _exit(closeSession: true),
-                                icon: Icon(status == SessionStatus.sending ? Icons.close : Icons.check_circle),
-                                label: Text(
-                                  status == SessionStatus.sending
-                                      ? t.general.cancel
-                                      : _finishTimer != null
-                                      ? '${t.general.done} ($_finishCounter)'
-                                      : t.general.done,
+                          if (isWatch)
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 4,
+                              children: [
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  ),
+                                  onPressed: () {
+                                    setState(() => _advanced = !_advanced);
+                                  },
+                                  icon: const Icon(Icons.info, size: 16),
+                                  label: Text(_advanced ? t.general.hide : t.general.advanced, style: const TextStyle(fontSize: 12)),
                                 ),
-                              ),
-                            ],
-                          ),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  ),
+                                  onPressed: () => _exit(closeSession: true),
+                                  icon: Icon(status == SessionStatus.sending ? Icons.close : Icons.check_circle, size: 16),
+                                  label: Text(
+                                    status == SessionStatus.sending
+                                        ? t.general.cancel
+                                        : _finishTimer != null
+                                        ? '${t.general.done} ($_finishCounter)'
+                                        : t.general.done,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            )
+                          else
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
+                                  onPressed: () {
+                                    setState(() => _advanced = !_advanced);
+                                  },
+                                  icon: const Icon(Icons.info),
+                                  label: Text(_advanced ? t.general.hide : t.general.advanced),
+                                ),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
+                                  onPressed: () => _exit(closeSession: true),
+                                  icon: Icon(status == SessionStatus.sending ? Icons.close : Icons.check_circle),
+                                  label: Text(
+                                    status == SessionStatus.sending
+                                        ? t.general.cancel
+                                        : _finishTimer != null
+                                        ? '${t.general.done} ($_finishCounter)'
+                                        : t.general.done,
+                                  ),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
                     ),

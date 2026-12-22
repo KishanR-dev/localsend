@@ -14,6 +14,7 @@ import 'package:localsend_app/provider/network/scan_facade.dart';
 import 'package:localsend_app/provider/network/send_provider.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
+import 'package:localsend_app/provider/watch_provider.dart';
 import 'package:localsend_app/util/favorites.dart';
 import 'package:localsend_app/util/native/file_picker.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
@@ -49,12 +50,13 @@ class SendTab extends StatelessWidget {
       init: (context) async => context.global.dispatchAsync(SendTabInitAction(context)), // ignore: discarded_futures
       builder: (context, vm) {
         final sizingInformation = SizingInformation(MediaQuery.sizeOf(context).width);
+        final isWatch = isWatchUi(context);
         final buttonWidth = sizingInformation.isDesktop ? BigButton.desktopWidth : BigButton.mobileWidth;
         final ref = context.ref;
         return ResponsiveListView(
-          padding: EdgeInsets.zero,
+          padding: isWatch ? const EdgeInsets.symmetric(horizontal: 10) : EdgeInsets.zero,
           children: [
-            const SizedBox(height: 20),
+            SizedBox(height: isWatch ? 8 : 20),
             if (vm.selectedFiles.isEmpty) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding),
@@ -63,25 +65,51 @@ class SendTab extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-              ResponsiveWrapView(
-                outerHorizontalPadding: 15,
-                outerVerticalPadding: 10,
-                childPadding: 10,
-                minChildWidth: buttonWidth,
-                children: pickerOptions.map((option) {
-                  return BigButton(
-                    icon: option.icon,
-                    label: option.label,
-                    filled: false,
-                    onTap: () async => ref.global.dispatchAsync(
-                      PickFileAction(
-                        option: option,
-                        context: context,
+              if (isWatch)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.center,
+                    children: pickerOptions.map((option) {
+                      return FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () async => ref.global.dispatchAsync(
+                          PickFileAction(
+                            option: option,
+                            context: context,
+                          ),
+                        ),
+                        icon: Icon(option.icon, size: 16),
+                        label: Text(option.label, style: const TextStyle(fontSize: 12)),
+                      );
+                    }).toList(),
+                  ),
+                )
+              else
+                ResponsiveWrapView(
+                  outerHorizontalPadding: 15,
+                  outerVerticalPadding: 10,
+                  childPadding: 10,
+                  minChildWidth: buttonWidth,
+                  children: pickerOptions.map((option) {
+                    return BigButton(
+                      icon: option.icon,
+                      label: option.label,
+                      filled: false,
+                      onTap: () async => ref.global.dispatchAsync(
+                        PickFileAction(
+                          option: option,
+                          context: context,
+                        ),
                       ),
-                    ),
-                  );
-                }).toList(),
-              ),
+                    );
+                  }).toList(),
+                ),
             ] else ...[
               Card(
                 margin: const EdgeInsets.only(bottom: 10, left: _horizontalPadding, right: _horizontalPadding),
@@ -168,38 +196,73 @@ class SendTab extends StatelessWidget {
                 ),
               ),
             ],
-            Row(
-              children: [
-                const SizedBox(width: _horizontalPadding),
-                Flexible(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Text(t.sendTab.nearbyDevices, style: Theme.of(context).textTheme.titleMedium),
+            if (isWatch)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding, vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.sendTab.nearbyDevices, style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 2,
+                      children: [
+                        _ScanButton(ips: vm.localIps),
+                        Tooltip(
+                          message: t.sendTab.manualSending,
+                          child: CustomIconButton(
+                            onPressed: () async => vm.onTapAddress(context),
+                            child: const Icon(Icons.ads_click, size: 20),
+                          ),
+                        ),
+                        Tooltip(
+                          message: t.dialogs.favoriteDialog.title,
+                          child: CustomIconButton(
+                            onPressed: () async => await vm.onTapFavorite(context),
+                            child: const Icon(Icons.favorite, size: 20),
+                          ),
+                        ),
+                        _SendModeButton(
+                          onSelect: (mode) async => vm.onTapSendMode(context, mode),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              )
+            else
+              Row(
+                children: [
+                  const SizedBox(width: _horizontalPadding),
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(t.sendTab.nearbyDevices, style: Theme.of(context).textTheme.titleMedium),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                _ScanButton(
-                  ips: vm.localIps,
-                ),
-                Tooltip(
-                  message: t.sendTab.manualSending,
-                  child: CustomIconButton(
-                    onPressed: () async => vm.onTapAddress(context),
-                    child: const Icon(Icons.ads_click),
+                  const SizedBox(width: 10),
+                  _ScanButton(
+                    ips: vm.localIps,
                   ),
-                ),
-                Tooltip(
-                  message: t.dialogs.favoriteDialog.title,
-                  child: CustomIconButton(
-                    onPressed: () async => await vm.onTapFavorite(context),
-                    child: const Icon(Icons.favorite),
+                  Tooltip(
+                    message: t.sendTab.manualSending,
+                    child: CustomIconButton(
+                      onPressed: () async => vm.onTapAddress(context),
+                      child: const Icon(Icons.ads_click),
+                    ),
                   ),
-                ),
-                _SendModeButton(
-                  onSelect: (mode) async => vm.onTapSendMode(context, mode),
-                ),
-              ],
-            ),
+                  Tooltip(
+                    message: t.dialogs.favoriteDialog.title,
+                    child: CustomIconButton(
+                      onPressed: () async => await vm.onTapFavorite(context),
+                      child: const Icon(Icons.favorite),
+                    ),
+                  ),
+                  _SendModeButton(
+                    onSelect: (mode) async => vm.onTapSendMode(context, mode),
+                  ),
+                ],
+              ),
             if (vm.nearbyDevices.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(bottom: 10, left: _horizontalPadding, right: _horizontalPadding),

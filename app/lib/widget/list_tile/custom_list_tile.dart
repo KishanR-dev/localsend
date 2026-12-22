@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:localsend_app/config/theme.dart';
+import 'package:localsend_app/provider/watch_provider.dart';
 import 'package:localsend_app/widget/tv_focus_ring.dart';
 
 class CustomListTile extends StatelessWidget {
@@ -21,6 +22,7 @@ class CustomListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isWatch = isWatchUi(context);
     const borderRadius = BorderRadius.all(Radius.circular(10));
     const shape = RoundedRectangleBorder(borderRadius: borderRadius);
     return Card(
@@ -38,16 +40,19 @@ class CustomListTile extends StatelessWidget {
               children: [
                 if (icon != null) ...[
                   icon!,
-                  const SizedBox(width: 15),
+                  SizedBox(width: isWatch ? 8 : 15),
                 ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      FittedBox(
-                        child: title,
-                      ),
+                      if (isWatch)
+                        title
+                      else
+                        FittedBox(
+                          child: title,
+                        ),
                       const SizedBox(height: 5),
                       subTitle,
                     ],

@@ -8,8 +8,10 @@ import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/cross_file.dart';
 import 'package:localsend_app/pages/apk_picker_page.dart';
+import 'package:localsend_app/pages/watch_file_browser_page.dart';
 import 'package:localsend_app/provider/device_info_provider.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
+import 'package:localsend_app/provider/watch_provider.dart';
 import 'package:localsend_app/util/determine_image_type.dart';
 import 'package:localsend_app/util/image_converter.dart';
 import 'package:localsend_app/util/native/channel/android_channel.dart' as android_channel;
@@ -40,8 +42,7 @@ enum FilePickerOption {
   media(Icons.image),
   text(Icons.subject),
   app(Icons.apps),
-  clipboard(Icons.paste)
-  ;
+  clipboard(Icons.paste);
 
   const FilePickerOption(this.icon);
 
@@ -144,6 +145,23 @@ class PickFileAction extends AsyncGlobalAction {
 }
 
 Future<void> _pickFiles(BuildContext context, Ref ref) async {
+  if (defaultTargetPlatform == TargetPlatform.android && ref.read(watchProvider)) {
+    final paths = await Navigator.of(context).push<List<String>?>(
+      MaterialPageRoute(builder: (_) => const WatchFileBrowserPage()),
+    );
+    if (paths != null && paths.isNotEmpty) {
+      await ref
+          .redux(selectedSendingFilesProvider)
+          .dispatchAsync(
+            AddFilesAction(
+              files: paths.map((path) => XFile(path)).toList(),
+              converter: CrossFileConverters.convertXFile,
+            ),
+          );
+    }
+    return;
+  }
+
   if (checkPlatform([TargetPlatform.android])) {
     // On android, the files are copied to the cache which takes some time.
     // ignore: unawaited_futures
@@ -184,6 +202,24 @@ Future<void> _pickFiles(BuildContext context, Ref ref) async {
       return;
     }
 
+    if (e is PlatformException && e.code == 'NO_FILE_PICKER' && context.mounted) {
+      Routerino.context.popUntilRoot();
+      final paths = await Navigator.of(context).push<List<String>?>(
+        MaterialPageRoute(builder: (_) => const WatchFileBrowserPage()),
+      );
+      if (paths != null && paths.isNotEmpty) {
+        await ref
+            .redux(selectedSendingFilesProvider)
+            .dispatchAsync(
+              AddFilesAction(
+                files: paths.map((path) => XFile(path)).toList(),
+                converter: CrossFileConverters.convertXFile,
+              ),
+            );
+      }
+      return;
+    }
+
     // ignore: use_build_context_synchronously
     await showDialog(context: context, builder: (_) => const NoPermissionDialog());
     _logger.warning('Failed to pick files', e);
@@ -194,6 +230,16 @@ Future<void> _pickFiles(BuildContext context, Ref ref) async {
 }
 
 Future<void> _pickFolder(BuildContext context, Ref ref) async {
+  if (defaultTargetPlatform == TargetPlatform.android && ref.read(watchProvider)) {
+    final folderPath = await Navigator.of(context).push<String?>(
+      MaterialPageRoute(builder: (_) => const WatchFileBrowserPage(pickFolder: true)),
+    );
+    if (folderPath != null) {
+      await ref.redux(selectedSendingFilesProvider).dispatchAsync(AddDirectoryAction(folderPath));
+    }
+    return;
+  }
+
   if (checkPlatform([TargetPlatform.android])) {
     try {
       await Permission.storage.request();

@@ -107,7 +107,7 @@ class _ReceivePageState extends State<ReceivePage> with Refena {
                     child: Builder(
                       builder: (context) {
                         final height = MediaQuery.of(context).size.height;
-                        final smallUi = vm.message != null && height < 600;
+                        final smallUi = height < 350 || (vm.message != null && height < 600);
                         return Padding(
                           padding: EdgeInsets.symmetric(horizontal: 20, vertical: smallUi ? 20 : 30),
                           child: Column(
@@ -163,8 +163,8 @@ class _ReceivePageState extends State<ReceivePage> with Refena {
                                         if (vm.showSenderInfo && vm.message == null)
                                           Padding(
                                             padding: const EdgeInsets.only(top: 8),
-                                            child: Row(
-                                              mainAxisAlignment: MainAxisAlignment.center,
+                                            child: Wrap(
+                                              alignment: WrapAlignment.center,
                                               children: [
                                                 TextButton.icon(
                                                   onPressed: !vm.sender.https

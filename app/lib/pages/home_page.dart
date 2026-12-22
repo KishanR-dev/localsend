@@ -11,6 +11,7 @@ import 'package:localsend_app/pages/tabs/send_tab.dart';
 import 'package:localsend_app/pages/tabs/settings_tab.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/provider/tv_provider.dart';
+import 'package:localsend_app/provider/watch_provider.dart';
 import 'package:localsend_app/util/native/cross_file_converters.dart';
 import 'package:localsend_app/widget/responsive_builder.dart';
 import 'package:localsend_app/widget/tv_focus_ring.dart';
@@ -20,8 +21,7 @@ import 'package:refena_flutter/refena_flutter.dart';
 enum HomeTab {
   receive(Icons.wifi),
   send(Icons.send),
-  settings(Icons.settings)
-  ;
+  settings(Icons.settings);
 
   const HomeTab(this.icon);
 
@@ -108,10 +108,11 @@ class _HomePageState extends State<HomePage> with Refena {
       },
       child: ResponsiveBuilder(
         builder: (sizingInformation) {
+          final isWatch = isWatchUi(context);
           return Scaffold(
             body: TvSideMenuFocus(
               selectedIndex: vm.currentTab.index,
-              menu: sizingInformation.isMobile
+              menu: (sizingInformation.isMobile || isWatch)
                   ? null
                   : NavigationRail(
                       selectedIndex: vm.currentTab.index,
@@ -141,37 +142,70 @@ class _HomePageState extends State<HomePage> with Refena {
                     ),
               page: SafeArea(
                 left: sizingInformation.isMobile,
-                child: Stack(
+                child: Column(
                   children: [
-                    PageView(
-                      controller: vm.controller,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: const [
-                        ReceiveTab(),
-                        SendTab(),
-                        SettingsTab(),
-                      ],
-                    ),
-                    if (_dragAndDropIndicator)
-                      Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).scaffoldBackgroundColor,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.file_download, size: 128),
-                            const SizedBox(height: 30),
-                            Text(t.sendTab.placeItems, style: Theme.of(context).textTheme.titleLarge),
-                          ],
+                    if (isWatch)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10, bottom: 2, left: 28, right: 28),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: HomeTab.values.map((tab) {
+                            final selected = vm.currentTab == tab;
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => vm.changeTab(tab),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: selected ? Theme.of(context).colorScheme.primaryContainer : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Icon(
+                                  tab.icon,
+                                  size: 18,
+                                  color: selected ? Theme.of(context).colorScheme.onPrimaryContainer : null,
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ),
+                    Expanded(
+                      child: Stack(
+                        children: [
+                          PageView(
+                            controller: vm.controller,
+                            physics: isWatch ? const BouncingScrollPhysics() : const NeverScrollableScrollPhysics(),
+                            onPageChanged: isWatch ? (index) => vm.changeTab(HomeTab.values[index]) : null,
+                            children: const [
+                              ReceiveTab(),
+                              SendTab(),
+                              SettingsTab(),
+                            ],
+                          ),
+                          if (_dragAndDropIndicator)
+                            Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).scaffoldBackgroundColor,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.file_download, size: 128),
+                                  const SizedBox(height: 30),
+                                  Text(t.sendTab.placeItems, style: Theme.of(context).textTheme.titleLarge),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-            bottomNavigationBar: sizingInformation.isMobile
+            bottomNavigationBar: (sizingInformation.isMobile && !isWatch)
                 ? NavigationBar(
                     selectedIndex: vm.currentTab.index,
                     onDestinationSelected: (index) => vm.changeTab(HomeTab.values[index]),

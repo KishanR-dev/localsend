@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:localsend_app/provider/watch_provider.dart';
 import 'package:localsend_app/util/device_type_ext.dart';
 import 'package:localsend_app/widget/custom_progress_bar.dart';
 import 'package:localsend_app/widget/device_bage.dart';
@@ -30,22 +31,34 @@ class DeviceListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isWatch = isWatchUi(context);
     final badgeColor = Color.lerp(Theme.of(context).colorScheme.secondaryContainer, Colors.white, 0.3)!;
     return CustomListTile(
-      icon: Icon(device.deviceType.icon, size: 46),
+      padding: isWatch ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8) : const EdgeInsets.all(15),
+      icon: Icon(device.deviceType.icon, size: isWatch ? 26 : 46),
       title: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: isWatch ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          Text(nameOverride ?? device.alias, style: const TextStyle(fontSize: 20)),
+          Flexible(
+            child: Text(
+              nameOverride ?? device.alias,
+              style: TextStyle(fontSize: isWatch ? 15 : 20),
+              maxLines: isWatch ? 1 : null,
+              overflow: isWatch ? TextOverflow.ellipsis : null,
+            ),
+          ),
           if (isFavorite) ...[
             const SizedBox(width: 5),
-            Icon(Icons.check_circle, size: 16),
+            const Icon(Icons.check_circle, size: 16),
           ],
         ],
       ),
       trailing: onDetailsTap != null
           ? IconButton(
-              icon: const Icon(Icons.info_outline),
+              icon: Icon(Icons.info_outline, size: isWatch ? 18 : 24),
+              visualDensity: isWatch ? VisualDensity.compact : VisualDensity.standard,
+              padding: isWatch ? EdgeInsets.zero : null,
+              constraints: isWatch ? const BoxConstraints() : null,
               onPressed: onDetailsTap,
             )
           : null,
