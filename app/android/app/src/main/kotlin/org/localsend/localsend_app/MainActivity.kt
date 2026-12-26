@@ -1,5 +1,6 @@
 package org.localsend.localsend_app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ContentResolver
@@ -8,7 +9,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.media.MediaScannerConnection
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
+import android.net.wifi.WifiNetworkSpecifier
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.google.android.gms.wearable.MessageClient
+import com.google.android.gms.wearable.Wearable
+import org.json.JSONObject
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
@@ -38,6 +50,14 @@ private const val API_LEVEL_ANDROID_17 = 37
 class MainActivity : FlutterActivity() {
     private var pendingResult: MethodChannel.Result? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var watchWifiCallback: ConnectivityManager.NetworkCallback? = null
+    private var watchMessageListener: MessageClient.OnMessageReceivedListener? = null
+    private var isAwaitingWatchWifiPrompt = false
+    private val watchStopHandler = Handler(Looper.getMainLooper())
+    private val watchStopRunnable = Runnable {
+        stopWatchHotspotSession()
+    }
+    private var hasRequestedHotspotPermissions = false
 
     /// share_handler drops share intents arriving via onNewIntent while the Dart side
     /// is not subscribed to its media stream yet, which happens when this singleTask
@@ -516,6 +536,177 @@ class MainActivity : FlutterActivity() {
             cursor?.close()
         }
         return false
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+            watchStopHandler.removeCallbacks(watchStopRunnable)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+            watchStopHandler.removeCallbacks(watchStopRunnable)
+            startWatchHotspotSession()
+        } else {
+            ensurePhoneHotspotPermissions()
+        }
+    }
+
+    override fun onStop() {
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH) && !isAwaitingWatchWifiPrompt) {
+            watchStopHandler.removeCallbacks(watchStopRunnable)
+            watchStopHandler.postDelayed(watchStopRunnable, 2000L)
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+            watchStopHandler.removeCallbacks(watchStopRunnable)
+            stopWatchHotspotSession()
+        }
+        super.onDestroy()
+    }
+
+    private fun ensurePhoneHotspotPermissions() {
+        if (hasRequestedHotspotPermissions) return
+        val perms = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+            }
+        }
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        if (perms.isNotEmpty()) {
+            hasRequestedHotspotPermissions = true
+            requestPermissions(perms.toTypedArray(), 1001)
+        }
+    }
+
+    private fun startWatchHotspotSession() {
+        if (watchMessageListener == null) {
+            val listener = MessageClient.OnMessageReceivedListener { event ->
+                when (event.path) {
+                    WearHotspotService.PATH_HOTSPOT_INFO -> {
+                        try {
+                            val json = JSONObject(String(event.data, Charsets.UTF_8))
+                            val ssid = json.optString("ssid")
+                            val passphrase = json.optString("passphrase")
+                            if (ssid.isNotEmpty() && passphrase.isNotEmpty()) {
+                                runOnUiThread {
+                                    connectToWatchHotspot(ssid, passphrase)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            Log.w("MainActivity", "Failed to parse hotspot_info", e)
+                        }
+                    }
+
+                    WearHotspotService.PATH_HOTSPOT_ERROR -> {
+                        val err = String(event.data, Charsets.UTF_8)
+                        Log.w("MainActivity", "Phone hotspot error: $err")
+                    }
+                }
+            }
+            watchMessageListener = listener
+            Wearable.getMessageClient(this).addListener(listener)
+        }
+
+        if (watchWifiCallback == null) {
+            Log.i("WearHotspot", "Watch onResume: requesting hotspot from phone")
+            sendWatchMessageToPhone(WearHotspotService.PATH_START_HOTSPOT)
+        } else {
+            Log.i("WearHotspot", "Watch onResume: watchWifiCallback already active, skipping request")
+        }
+    }
+
+    private fun stopWatchHotspotSession() {
+        isAwaitingWatchWifiPrompt = false
+        watchMessageListener?.let { listener ->
+            Wearable.getMessageClient(this).removeListener(listener)
+            watchMessageListener = null
+        }
+        releaseWatchWifi()
+        sendWatchMessageToPhone(WearHotspotService.PATH_STOP_HOTSPOT)
+    }
+
+    private fun sendWatchMessageToPhone(path: String) {
+        Wearable.getNodeClient(this).connectedNodes
+            .addOnSuccessListener { nodes ->
+                Log.i("WearHotspot", "sendWatchMessageToPhone($path): connectedNodes=${nodes.size}")
+                for (node in nodes) {
+                    Wearable.getMessageClient(this).sendMessage(node.id, path, ByteArray(0))
+                        .addOnSuccessListener {
+                            Log.i("WearHotspot", "Sent $path to ${node.displayName} (${node.id})")
+                        }
+                        .addOnFailureListener { e ->
+                            Log.e("WearHotspot", "Failed to send $path to ${node.id}", e)
+                        }
+                }
+            }
+            .addOnFailureListener { e ->
+                Log.e("WearHotspot", "connectedNodes failed", e)
+            }
+    }
+
+    private fun connectToWatchHotspot(ssid: String, passphrase: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        Log.i("WearHotspot", "connectToWatchHotspot: ssid=$ssid")
+        releaseWatchWifi()
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val specifier = WifiNetworkSpecifier.Builder()
+                .setSsid(ssid)
+                .setWpa2Passphrase(passphrase)
+                .build()
+            val request = NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .setNetworkSpecifier(specifier)
+                .build()
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    Log.i("WearHotspot", "onAvailable: $network")
+                    isAwaitingWatchWifiPrompt = false
+                    cm.bindProcessToNetwork(network)
+                }
+
+                override fun onUnavailable() {
+                    Log.w("WearHotspot", "onUnavailable")
+                    isAwaitingWatchWifiPrompt = false
+                }
+
+                override fun onLost(network: Network) {
+                    Log.i("WearHotspot", "onLost: $network")
+                    isAwaitingWatchWifiPrompt = false
+                    cm.bindProcessToNetwork(null)
+                }
+            }
+            isAwaitingWatchWifiPrompt = true
+            cm.requestNetwork(request, callback)
+            watchWifiCallback = callback
+        } catch (e: Exception) {
+            Log.w("WearHotspot", "connectToWatchHotspot failed", e)
+            isAwaitingWatchWifiPrompt = false
+            watchWifiCallback = null
+        }
+    }
+
+    private fun releaseWatchWifi() {
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            cm.bindProcessToNetwork(null)
+            watchWifiCallback?.let { callback ->
+                cm.unregisterNetworkCallback(callback)
+            }
+        } catch (_: Exception) {
+        }
+        watchWifiCallback = null
     }
 
     private fun openGallery() {
