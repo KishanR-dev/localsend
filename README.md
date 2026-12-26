@@ -19,6 +19,12 @@
 
 LocalSend is a free, open-source app that allows you to securely share files and messages with nearby devices over your local network without needing an internet connection.
 
+> **Wear OS & Hotspot Bridge (`feat/wear-os-hotspot`):** This branch adds a dedicated round-watch Wear OS UI, an in-app file/folder browser fallback, and an automatic `LocalOnlyHotspot` bridge over Google Play Services Wearable `MessageClient` (under package ID `org.localsend.localsend_app.wear` to avoid Play Store conflicts). To build split APKs for Watch (`armeabi-v7a`) and Phone (`arm64-v8a`), run inside `app/`:
+> ```sh
+> flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+> ```
+> Install both APKs with the same signing key, grant Nearby Wi-Fi Devices / Location on the phone once, and opening LocalSend Wear on the watch will trigger the phone's Local-Only Hotspot automatically.
+
 - [About](#about)
 - [Sponsors](#sponsors)
 - [Screenshots](#screenshots)
