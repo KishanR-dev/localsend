@@ -1,7 +1,10 @@
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
 import 'package:refena_flutter/refena_flutter.dart';
+
+const _watchChannel = MethodChannel('org.localsend.localsend_app/localsend');
 
 final watchProvider = Provider<bool>((_) => throw Exception('watchProvider not initialized'), debugLabel: 'watchProvider');
 
@@ -13,6 +16,26 @@ Future<bool> checkIfWatch() async {
     return androidInfo.systemFeatures.contains('android.hardware.type.watch');
   }
   return false;
+}
+
+/// Returns a block reason (e.g. `'power_save'`) if Wear OS cannot use Wi-Fi right now.
+Future<String?> getWatchWifiBlockReason() async {
+  if (!checkPlatform([TargetPlatform.android])) return null;
+  try {
+    return await _watchChannel.invokeMethod<String>('getWatchWifiBlockReason');
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Re-checks Wear OS Wi-Fi availability and triggers the hotspot bridge if unblocked.
+Future<String?> retryWatchHotspot() async {
+  if (!checkPlatform([TargetPlatform.android])) return null;
+  try {
+    return await _watchChannel.invokeMethod<String>('retryWatchHotspot');
+  } catch (_) {
+    return null;
+  }
 }
 
 /// Returns true when the app should render the compact, round-screen Watch UI.

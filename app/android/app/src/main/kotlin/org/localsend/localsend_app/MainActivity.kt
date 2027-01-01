@@ -14,9 +14,11 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
@@ -158,6 +160,18 @@ class MainActivity : FlutterActivity() {
                         pendingPermissionResult = result
                         requestPermissions(arrayOf(PERMISSION_ACCESS_LOCAL_NETWORK), REQUEST_CODE_LOCAL_NETWORK)
                     }
+                }
+
+                "getWatchWifiBlockReason" -> {
+                    result.success(getWatchWifiBlockReason())
+                }
+
+                "retryWatchHotspot" -> {
+                    val reason = getWatchWifiBlockReason()
+                    if (reason == null && packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+                        startWatchHotspotSession()
+                    }
+                    result.success(reason)
                 }
 
                 else -> result.notImplemented()
@@ -588,7 +602,23 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun getWatchWifiBlockReason(): String? {
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+            return null
+        }
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        if (powerManager?.isPowerSaveMode == true) {
+            return "power_save"
+        }
+        return null
+    }
+
     private fun startWatchHotspotSession() {
+        val blockReason = getWatchWifiBlockReason()
+        if (blockReason != null) {
+            Log.w("WearHotspot", "Skipping hotspot request: blocked by $blockReason")
+            return
+        }
         if (watchMessageListener == null) {
             val listener = MessageClient.OnMessageReceivedListener { event ->
                 when (event.path) {

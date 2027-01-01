@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -56,17 +57,51 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> with Refena {
+class _HomePageState extends State<HomePage> with Refena, WidgetsBindingObserver {
   bool _dragAndDropIndicator = false;
+  String? _watchWifiBlockReason;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_refreshWatchWifiStatus());
 
     ensureRef((ref) async {
       ref.redux(homePageControllerProvider).dispatch(ChangeTabAction(widget.initialTab));
       await postInit(context, ref, widget.appStart);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshWatchWifiStatus());
+    }
+  }
+
+  Future<void> _refreshWatchWifiStatus() async {
+    final reason = await getWatchWifiBlockReason();
+    if (mounted && reason != _watchWifiBlockReason) {
+      setState(() {
+        _watchWifiBlockReason = reason;
+      });
+    }
+  }
+
+  Future<void> _retryWatchHotspot() async {
+    final reason = await retryWatchHotspot();
+    if (mounted) {
+      setState(() {
+        _watchWifiBlockReason = reason;
+      });
+    }
   }
 
   @override
@@ -168,6 +203,44 @@ class _HomePageState extends State<HomePage> with Refena {
                               ),
                             );
                           }).toList(),
+                        ),
+                      ),
+                    if (isWatch && _watchWifiBlockReason == 'power_save')
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.amber.withValues(alpha: 0.6)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.battery_saver, size: 14, color: Colors.amber),
+                              const SizedBox(width: 6),
+                              const Flexible(
+                                child: Text(
+                                  'Power saving blocks Wi-Fi',
+                                  style: TextStyle(fontSize: 11),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: _retryWatchHotspot,
+                                child: Text(
+                                  'Retry',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     Expanded(
