@@ -63,86 +63,91 @@ class _ReceiveTabState extends State<ReceiveTab> {
     final localIps = context.watch(localIpProvider.select((s) => s.localIps));
 
     if (isWatchUi(context)) {
-      return SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Consumer(
-              builder: (context, ref) {
-                final animations = ref.watch(animationProvider);
-                final activeTab = ref.watch(homePageControllerProvider.select((state) => state.currentTab));
-                return RotatingWidget(
-                  duration: const Duration(seconds: 15),
-                  spinning: serverState != null && animations && activeTab == HomeTab.receive,
-                  child: const SizedBox(
-                    height: 52,
-                    width: 52,
-                    child: FittedBox(child: LocalSendLogo(withText: false)),
+      return WatchRotaryScroll(
+        builder: (context, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Consumer(
+                builder: (context, ref) {
+                  final animations = ref.watch(animationProvider);
+                  final activeTab = ref.watch(homePageControllerProvider.select((state) => state.currentTab));
+                  return RotatingWidget(
+                    duration: const Duration(seconds: 15),
+                    spinning: serverState != null && animations && activeTab == HomeTab.receive,
+                    child: const SizedBox(
+                      height: 52,
+                      width: 52,
+                      child: FittedBox(child: LocalSendLogo(withText: false)),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(serverState?.alias ?? alias, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              ),
+              Text(
+                serverState == null ? t.general.offline : localIps.map((ip) => '#${ip.visualId}').toSet().join(' '),
+                style: const TextStyle(fontSize: 15),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton.filledTonal(
+                    iconSize: 22,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    onPressed: () async {
+                      await context.global.dispatchAsync(NavigateAction.push(const WebSharePage()));
+                    },
+                    icon: const Icon(Icons.language),
+                    tooltip: t.receiveTab.link,
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(serverState?.alias ?? alias, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-            ),
-            Text(
-              serverState == null ? t.general.offline : localIps.map((ip) => '#${ip.visualId}').toSet().join(' '),
-              style: const TextStyle(fontSize: 15),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  iconSize: 20,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () async {
-                    await context.global.dispatchAsync(NavigateAction.push(const WebSharePage()));
-                  },
-                  icon: const Icon(Icons.language),
-                  tooltip: t.receiveTab.link,
-                ),
-                IconButton(
-                  iconSize: 20,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () async {
-                    await context.push(() => const ReceiveHistoryPage());
-                  },
-                  icon: const Icon(Icons.history),
-                ),
-                IconButton(
-                  iconSize: 20,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _toggleAdvanced,
-                  icon: const Icon(Icons.info_outline),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    iconSize: 22,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    onPressed: () async {
+                      await context.push(() => const ReceiveHistoryPage());
+                    },
+                    icon: const Icon(Icons.history),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    iconSize: 22,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    onPressed: _toggleAdvanced,
+                    icon: const Icon(Icons.info_outline),
+                  ),
+                ],
+              ),
+              if (_showAdvanced) ...[
+                const SizedBox(height: 4),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${t.receiveTab.infoBox.alias}: ${serverState?.alias ?? '-'}', style: const TextStyle(fontSize: 11)),
+                        Text('${t.receiveTab.infoBox.port}: ${serverState?.port ?? '-'}', style: const TextStyle(fontSize: 11)),
+                        if (localIps.isEmpty)
+                          Text('${t.receiveTab.infoBox.ip}: ${t.general.unknown}', style: const TextStyle(fontSize: 11))
+                        else
+                          ...localIps.map((ip) => Text(ip, style: const TextStyle(fontSize: 11))),
+                      ],
+                    ),
+                  ),
                 ),
               ],
-            ),
-            if (_showAdvanced) ...[
-              const SizedBox(height: 4),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${t.receiveTab.infoBox.alias}: ${serverState?.alias ?? '-'}', style: const TextStyle(fontSize: 11)),
-                      Text('${t.receiveTab.infoBox.port}: ${serverState?.port ?? '-'}', style: const TextStyle(fontSize: 11)),
-                      if (localIps.isEmpty)
-                        Text('${t.receiveTab.infoBox.ip}: ${t.general.unknown}', style: const TextStyle(fontSize: 11))
-                      else
-                        ...localIps.map((ip) => Text(ip, style: const TextStyle(fontSize: 11))),
-                    ],
-                  ),
-                ),
-              ),
+              const SizedBox(height: 28),
             ],
-            const SizedBox(height: 16),
-          ],
+          ),
         ),
       );
     }

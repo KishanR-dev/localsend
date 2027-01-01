@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:localsend_app/provider/watch_provider.dart';
 import 'package:localsend_app/util/ui/nav_bar_padding.dart';
 import 'package:localsend_app/widget/responsive_builder.dart';
 
@@ -59,37 +60,43 @@ class ResponsiveListView extends StatelessWidget {
           child: ResponsiveBuilder(
             builder: (sizingInformation) {
               final resolvedPadding = sizingInformation.isDesktop ? desktopPadding : padding;
-              return ListView.builder(
+              return WatchRotaryScroll(
                 controller: controller,
-                padding: resolvedPadding.copyWith(
-                  bottom: resolvedPadding.bottom + getNavBarPadding(context),
+                builder: (context, effectiveController) => ListView.builder(
+                  controller: effectiveController,
+                  padding: resolvedPadding.copyWith(
+                    bottom: resolvedPadding.bottom + getNavBarPadding(context),
+                  ),
+                  itemCount: itemCount!,
+                  itemBuilder: itemBuilder!,
                 ),
-                itemCount: itemCount!,
-                itemBuilder: itemBuilder!,
               );
             },
           ),
         ),
       );
     } else if (children != null) {
-      return SingleChildScrollView(
+      return WatchRotaryScroll(
         controller: controller,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: ResponsiveBuilder(
-              builder: (sizingInformation) {
-                final bottom = sizingInformation.isDesktop ? desktopPadding.bottom : padding.bottom;
-                return Padding(
-                  padding: (sizingInformation.isDesktop ? desktopPadding : padding).copyWith(
-                    bottom: bottom + getNavBarPadding(context),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children!,
-                  ),
-                );
-              },
+        builder: (context, effectiveController) => SingleChildScrollView(
+          controller: effectiveController,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: ResponsiveBuilder(
+                builder: (sizingInformation) {
+                  final bottom = sizingInformation.isDesktop ? desktopPadding.bottom : padding.bottom;
+                  return Padding(
+                    padding: (sizingInformation.isDesktop ? desktopPadding : padding).copyWith(
+                      bottom: bottom + getNavBarPadding(context),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children!,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),

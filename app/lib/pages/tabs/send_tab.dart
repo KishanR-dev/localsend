@@ -69,14 +69,14 @@ class SendTab extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: 8,
+                    runSpacing: 8,
                     alignment: WrapAlignment.center,
                     children: pickerOptions.map((option) {
                       return FilledButton.tonalIcon(
                         style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          minimumSize: const Size(0, 40),
                         ),
                         onPressed: () async => ref.global.dispatchAsync(
                           PickFileAction(
@@ -84,8 +84,8 @@ class SendTab extends StatelessWidget {
                             context: context,
                           ),
                         ),
-                        icon: Icon(option.icon, size: 16),
-                        label: Text(option.label, style: const TextStyle(fontSize: 12)),
+                        icon: Icon(option.icon, size: 18),
+                        label: Text(option.label, style: const TextStyle(fontSize: 13)),
                       );
                     }).toList(),
                   ),
@@ -220,6 +220,41 @@ class SendTab extends StatelessWidget {
                           child: CustomIconButton(
                             onPressed: () async => await vm.onTapFavorite(context),
                             child: const Icon(Icons.favorite, size: 20),
+                          ),
+                        ),
+                        _SendModeButton(
+                          onSelect: (mode) async => vm.onTapSendMode(context, mode),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              )
+            else if (isWatch)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding, vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.sendTab.nearbyDevices, style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        _ScanButton(ips: vm.localIps),
+                        Tooltip(
+                          message: t.sendTab.manualSending,
+                          child: CustomIconButton(
+                            onPressed: () async => vm.onTapAddress(context),
+                            child: const Icon(Icons.ads_click),
+                          ),
+                        ),
+                        Tooltip(
+                          message: t.dialogs.favoriteDialog.title,
+                          child: CustomIconButton(
+                            onPressed: () async => await vm.onTapFavorite(context),
+                            child: const Icon(Icons.favorite),
                           ),
                         ),
                         _SendModeButton(

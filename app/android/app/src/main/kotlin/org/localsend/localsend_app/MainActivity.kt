@@ -27,6 +27,9 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.webkit.MimeTypeMap
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -52,6 +55,7 @@ private const val API_LEVEL_ANDROID_17 = 37
 class MainActivity : FlutterActivity() {
     private var pendingResult: MethodChannel.Result? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var methodChannel: MethodChannel? = null
     private var watchWifiCallback: ConnectivityManager.NetworkCallback? = null
     private var watchMessageListener: MessageClient.OnMessageReceivedListener? = null
     private var isAwaitingWatchWifiPrompt = false
@@ -100,10 +104,12 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(
+        val channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             CHANNEL
-        ).setMethodCallHandler { call, result ->
+        )
+        methodChannel = channel
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickDirectory" -> {
                     pendingResult = result
@@ -557,6 +563,22 @@ class MainActivity : FlutterActivity() {
         return false
     }
 
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (ev.action == MotionEvent.ACTION_SCROLL &&
+            ev.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER) &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+        ) {
+            val axisScroll = ev.getAxisValue(MotionEvent.AXIS_SCROLL)
+            if (axisScroll != 0f) {
+                val factor = ViewConfiguration.get(this).scaledVerticalScrollFactor
+                val delta = (-axisScroll * factor).toDouble()
+                methodChannel?.invokeMethod("onRotaryScroll", delta)
+                return true
+            }
+        }
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
     override fun onStart() {
         super.onStart()
         if (packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
@@ -713,6 +735,9 @@ class MainActivity : FlutterActivity() {
                     Log.i("WearHotspot", "onAvailable: $network")
                     isAwaitingWatchWifiPrompt = false
                     cm.bindProcessToNetwork(network)
+                    runOnUiThread {
+                        methodChannel?.invokeMethod("onWatchNetworkAvailable", null)
+                    }
                 }
 
                 override fun onUnavailable() {

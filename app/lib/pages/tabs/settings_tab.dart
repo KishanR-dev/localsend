@@ -48,7 +48,7 @@ class SettingsTab extends StatelessWidget {
         final ref = context.ref;
         final isWatch = isWatchUi(context);
         return ResponsiveListView(
-          padding: isWatch ? const EdgeInsets.symmetric(horizontal: 20, vertical: 12) : const EdgeInsets.symmetric(horizontal: 15, vertical: 40),
+          padding: isWatch ? const EdgeInsets.fromLTRB(22, 12, 22, 36) : const EdgeInsets.symmetric(horizontal: 15, vertical: 40),
           children: [
             Padding(
               padding: const EdgeInsets.only(left: 8),

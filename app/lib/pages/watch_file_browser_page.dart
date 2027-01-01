@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:localsend_app/gen/strings.g.dart';
+import 'package:localsend_app/provider/watch_provider.dart';
 import 'package:localsend_isolates/util/file_size_helper.dart';
 import 'package:path/path.dart' as p;
 import 'package:permission_handler/permission_handler.dart';
@@ -161,60 +162,63 @@ class _WatchFileBrowserPageState extends State<WatchFileBrowserPage> {
                 )
               else
                 Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemCount: _entries.length,
-                    itemBuilder: (context, index) {
-                      final entity = _entries[index];
-                      final isDir = entity is Directory;
-                      final name = p.basename(entity.path);
-                      final isSelected = _selectedPaths.contains(entity.path);
+                  child: WatchRotaryScroll(
+                    builder: (context, scrollController) => ListView.builder(
+                      controller: scrollController,
+                      padding: const EdgeInsets.only(top: 4, bottom: 24),
+                      itemCount: _entries.length,
+                      itemBuilder: (context, index) {
+                        final entity = _entries[index];
+                        final isDir = entity is Directory;
+                        final name = p.basename(entity.path);
+                        final isSelected = _selectedPaths.contains(entity.path);
 
-                      String? subtitle;
-                      if (!isDir && entity is File) {
-                        try {
-                          subtitle = entity.lengthSync().asReadableFileSize;
-                        } catch (_) {}
-                      }
+                        String? subtitle;
+                        if (!isDir && entity is File) {
+                          try {
+                            subtitle = entity.lengthSync().asReadableFileSize;
+                          } catch (_) {}
+                        }
 
-                      return ListTile(
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                        leading: Icon(
-                          isDir ? Icons.folder : Icons.insert_drive_file,
-                          size: 20,
-                          color: isDir ? theme.colorScheme.primary : null,
-                        ),
-                        title: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        subtitle: subtitle != null ? Text(subtitle, style: theme.textTheme.labelSmall) : null,
-                        trailing: !isDir && !widget.pickFolder
-                            ? Icon(
-                                isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
-                                size: 18,
-                                color: isSelected ? theme.colorScheme.primary : null,
-                              )
-                            : null,
-                        onTap: () {
-                          if (isDir) {
-                            unawaited(_loadDirectory(entity.path));
-                          } else if (!widget.pickFolder) {
-                            setState(() {
-                              if (isSelected) {
-                                _selectedPaths.remove(entity.path);
-                              } else {
-                                _selectedPaths.add(entity.path);
-                              }
-                            });
-                          }
-                        },
-                      );
-                    },
+                        return ListTile(
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                          leading: Icon(
+                            isDir ? Icons.folder : Icons.insert_drive_file,
+                            size: 20,
+                            color: isDir ? theme.colorScheme.primary : null,
+                          ),
+                          title: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          subtitle: subtitle != null ? Text(subtitle, style: theme.textTheme.labelSmall) : null,
+                          trailing: !isDir && !widget.pickFolder
+                              ? Icon(
+                                  isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+                                  size: 18,
+                                  color: isSelected ? theme.colorScheme.primary : null,
+                                )
+                              : null,
+                          onTap: () {
+                            if (isDir) {
+                              unawaited(_loadDirectory(entity.path));
+                            } else if (!widget.pickFolder) {
+                              setState(() {
+                                if (isSelected) {
+                                  _selectedPaths.remove(entity.path);
+                                } else {
+                                  _selectedPaths.add(entity.path);
+                                }
+                              });
+                            }
+                          },
+                        );
+                      },
+                    ),
                   ),
                 ),
               if (widget.pickFolder)

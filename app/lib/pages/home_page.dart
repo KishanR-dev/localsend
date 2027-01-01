@@ -10,6 +10,8 @@ import 'package:localsend_app/pages/home_page_controller.dart';
 import 'package:localsend_app/pages/tabs/receive_tab.dart';
 import 'package:localsend_app/pages/tabs/send_tab.dart';
 import 'package:localsend_app/pages/tabs/settings_tab.dart';
+import 'package:localsend_app/provider/local_ip_provider.dart';
+import 'package:localsend_app/provider/network/scan_facade.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/provider/tv_provider.dart';
 import 'package:localsend_app/provider/watch_provider.dart';
@@ -68,6 +70,15 @@ class _HomePageState extends State<HomePage> with Refena, WidgetsBindingObserver
     unawaited(_refreshWatchWifiStatus());
 
     ensureRef((ref) async {
+      setWatchNetworkAvailableCallback(() {
+        unawaited(() async {
+          await ref.redux(localIpProvider).dispatchAsync(FetchLocalIpAction());
+          final ips = ref.read(localIpProvider).localIps;
+          if (ips.isNotEmpty) {
+            await ref.global.dispatchAsync(StartSmartScan());
+          }
+        }());
+      });
       ref.redux(homePageControllerProvider).dispatch(ChangeTabAction(widget.initialTab));
       await postInit(context, ref, widget.appStart);
     });
@@ -75,6 +86,7 @@ class _HomePageState extends State<HomePage> with Refena, WidgetsBindingObserver
 
   @override
   void dispose() {
+    setWatchNetworkAvailableCallback(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -181,23 +193,24 @@ class _HomePageState extends State<HomePage> with Refena, WidgetsBindingObserver
                   children: [
                     if (isWatch)
                       Padding(
-                        padding: const EdgeInsets.only(top: 10, bottom: 2, left: 28, right: 28),
+                        padding: const EdgeInsets.only(top: 10, bottom: 4, left: 26, right: 26),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: HomeTab.values.map((tab) {
                             final selected = vm.currentTab == tab;
                             return InkWell(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(18),
                               onTap: () => vm.changeTab(tab),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                constraints: const BoxConstraints(minWidth: 46, minHeight: 38),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                 decoration: BoxDecoration(
                                   color: selected ? Theme.of(context).colorScheme.primaryContainer : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(16),
+                                  borderRadius: BorderRadius.circular(18),
                                 ),
                                 child: Icon(
                                   tab.icon,
-                                  size: 18,
+                                  size: 22,
                                   color: selected ? Theme.of(context).colorScheme.onPrimaryContainer : null,
                                 ),
                               ),
