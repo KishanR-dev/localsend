@@ -205,7 +205,7 @@ class _HomePageState extends State<HomePage> with Refena, WidgetsBindingObserver
                           }).toList(),
                         ),
                       ),
-                    if (isWatch && _watchWifiBlockReason == 'power_save')
+                    if (isWatch && _watchWifiBlockReason != null)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
                         child: Container(
@@ -218,20 +218,24 @@ class _HomePageState extends State<HomePage> with Refena, WidgetsBindingObserver
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.battery_saver, size: 14, color: Colors.amber),
+                              Icon(
+                                _watchWifiBlockReason == 'power_save' ? Icons.battery_saver : Icons.wifi_off,
+                                size: 14,
+                                color: Colors.amber,
+                              ),
                               const SizedBox(width: 6),
-                              const Flexible(
+                              Flexible(
                                 child: Text(
-                                  'Power saving blocks Wi-Fi',
-                                  style: TextStyle(fontSize: 11),
+                                  _watchWifiBlockReason == 'power_save' ? 'Power saving blocks Wi-Fi' : 'Turn on Watch Wi-Fi',
+                                  style: const TextStyle(fontSize: 11),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               const SizedBox(width: 6),
                               InkWell(
-                                onTap: _retryWatchHotspot,
+                                onTap: _watchWifiBlockReason == 'wifi_off' ? () => unawaited(openWatchWifiSettings()) : _retryWatchHotspot,
                                 child: Text(
-                                  'Retry',
+                                  _watchWifiBlockReason == 'wifi_off' ? 'Settings' : 'Retry',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,

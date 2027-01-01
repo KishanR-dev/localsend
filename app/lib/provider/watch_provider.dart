@@ -38,6 +38,14 @@ Future<String?> retryWatchHotspot() async {
   }
 }
 
+/// Opens Wear OS Wi-Fi settings so the user can toggle Wi-Fi on.
+Future<void> openWatchWifiSettings() async {
+  if (!checkPlatform([TargetPlatform.android])) return;
+  try {
+    await _watchChannel.invokeMethod<void>('openWatchWifiSettings');
+  } catch (_) {}
+}
+
 /// Returns true when the app should render the compact, round-screen Watch UI.
 bool isWatchUi(BuildContext context) {
   final isWatchDevice = context.ref.read(watchProvider);

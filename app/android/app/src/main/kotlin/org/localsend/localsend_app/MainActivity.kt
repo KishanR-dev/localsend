@@ -174,6 +174,11 @@ class MainActivity : FlutterActivity() {
                     result.success(reason)
                 }
 
+                "openWatchWifiSettings" -> {
+                    startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                    result.success(null)
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -610,6 +615,10 @@ class MainActivity : FlutterActivity() {
         if (powerManager?.isPowerSaveMode == true) {
             return "power_save"
         }
+        val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        if (wifiManager?.isWifiEnabled != true) {
+            return "wifi_off"
+        }
         return null
     }
 
@@ -709,11 +718,13 @@ class MainActivity : FlutterActivity() {
                 override fun onUnavailable() {
                     Log.w("WearHotspot", "onUnavailable")
                     isAwaitingWatchWifiPrompt = false
+                    watchWifiCallback = null
                 }
 
                 override fun onLost(network: Network) {
                     Log.i("WearHotspot", "onLost: $network")
                     isAwaitingWatchWifiPrompt = false
+                    watchWifiCallback = null
                     cm.bindProcessToNetwork(null)
                 }
             }
