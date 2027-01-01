@@ -53,6 +53,14 @@ class SendTab extends StatelessWidget {
         final isWatch = isWatchUi(context);
         final buttonWidth = sizingInformation.isDesktop ? BigButton.desktopWidth : BigButton.mobileWidth;
         final ref = context.ref;
+        final sortedNearbyDevices = isWatch
+            ? [...vm.nearbyDevices].sorted((a, b) {
+                final aMobile = a.deviceType == DeviceType.mobile ? 0 : 1;
+                final bMobile = b.deviceType == DeviceType.mobile ? 0 : 1;
+                return aMobile.compareTo(bMobile);
+              })
+            : vm.nearbyDevices;
+        final watchPhone = isWatch ? sortedNearbyDevices.firstWhereOrNull((d) => d.deviceType == DeviceType.mobile) : null;
         return ResponsiveListView(
           padding: isWatch ? const EdgeInsets.symmetric(horizontal: 10) : EdgeInsets.zero,
           children: [
@@ -196,6 +204,22 @@ class SendTab extends StatelessWidget {
                 ),
               ),
             ],
+            if (isWatch && vm.selectedFiles.isNotEmpty && watchPhone != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10, left: _horizontalPadding, right: _horizontalPadding),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  ),
+                  onPressed: () async => await vm.onTapDevice(context, watchPhone),
+                  icon: const Icon(Icons.send, size: 18),
+                  label: Text(
+                    'Send to ${vm.favoriteDevices.findDevice(watchPhone)?.alias ?? watchPhone.alias}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
             if (isWatch)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding, vertical: 4),
@@ -203,40 +227,6 @@ class SendTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(t.sendTab.nearbyDevices, style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 2,
-                      children: [
-                        _ScanButton(ips: vm.localIps),
-                        Tooltip(
-                          message: t.sendTab.manualSending,
-                          child: CustomIconButton(
-                            onPressed: () async => vm.onTapAddress(context),
-                            child: const Icon(Icons.ads_click, size: 20),
-                          ),
-                        ),
-                        Tooltip(
-                          message: t.dialogs.favoriteDialog.title,
-                          child: CustomIconButton(
-                            onPressed: () async => await vm.onTapFavorite(context),
-                            child: const Icon(Icons.favorite, size: 20),
-                          ),
-                        ),
-                        _SendModeButton(
-                          onSelect: (mode) async => vm.onTapSendMode(context, mode),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              )
-            else if (isWatch)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding, vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t.sendTab.nearbyDevices, style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 4),
                     Wrap(
                       spacing: 4,
@@ -247,14 +237,14 @@ class SendTab extends StatelessWidget {
                           message: t.sendTab.manualSending,
                           child: CustomIconButton(
                             onPressed: () async => vm.onTapAddress(context),
-                            child: const Icon(Icons.ads_click),
+                            child: const Icon(Icons.ads_click, size: 22),
                           ),
                         ),
                         Tooltip(
                           message: t.dialogs.favoriteDialog.title,
                           child: CustomIconButton(
                             onPressed: () async => await vm.onTapFavorite(context),
-                            child: const Icon(Icons.favorite),
+                            child: const Icon(Icons.favorite, size: 22),
                           ),
                         ),
                         _SendModeButton(
@@ -306,7 +296,7 @@ class SendTab extends StatelessWidget {
                   child: DevicePlaceholderListTile(),
                 ),
               ),
-            ...vm.nearbyDevices.map((device) {
+            ...sortedNearbyDevices.map((device) {
               final favoriteEntry = vm.favoriteDevices.findDevice(device);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10, left: _horizontalPadding, right: _horizontalPadding),
